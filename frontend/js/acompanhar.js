@@ -141,7 +141,14 @@ async function render() {
     return;
   }
 
-  pedidos.forEach(p => { if (p.status === 'entregue' || p.status === 'recusado') removeId(p.id); });
+  // O que fica salvo no navegador é o token do pedido (não o p.id numérico),
+  // então é pelo token que ele precisa ser removido.
+  resultados.forEach(({ id, p }) => {
+    if (!p || (p.status !== 'entregue' && p.status !== 'recusado')) return;
+    removeId(id);
+    // Tira o ?id= do endereço, senão recarregar a página salvaria o pedido de novo.
+    if (id === idFromUrl) history.replaceState(null, '', window.location.pathname);
+  });
 
   el.innerHTML = pedidos.map(cardHTML).join('') +
     `<a class="btn-voltar" href="pedido.html">Fazer Novo Pedido</a>`;
