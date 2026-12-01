@@ -118,6 +118,10 @@ _PEDIDOS_COLUNAS_NOVAS = {
     # Status que o pedido tinha antes de ser recusado — permite desfazer uma
     # recusa feita por engano ('Voltar Status' restaura esse valor).
     "status_anterior": "TEXT",
+    # Se o cliente clicou em alguma sugestão de complemento na vitrine. NULL =
+    # não se aplica/desconhecido (pedidos do chatbot, que não mostra sugestões,
+    # e pedidos anteriores a esta coluna) — não pode contar como "não clicou".
+    "usou_recomendacao": "BOOLEAN",
 }
 
 _PEDIDOS_COLUNAS_REMOVIDAS = (

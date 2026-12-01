@@ -50,19 +50,35 @@ def resumo_avaliacoes():
             "SELECT nota, usou_recomendacao, COUNT(*) AS qtd FROM avaliacoes_recomendacao "
             "GROUP BY nota, usou_recomendacao"
         ).fetchall()
+        # Não depende de o cliente dar nota. COUNT(coluna) ignora os NULL
+        # (chatbot e pedidos anteriores ao registro do clique).
+        pedidos = conn.execute(
+            "SELECT COUNT(usou_recomendacao) AS registrados, "
+            "COUNT(*) FILTER (WHERE usou_recomendacao) AS com_clique FROM pedidos"
+        ).fetchone()
 
     distribuicao = {str(n): 0 for n in range(1, 6)}
-    total = soma = total_usou = 0
+    total = soma = total_usou = soma_usou = 0
     for l in linhas:
         distribuicao[str(l["nota"])] += l["qtd"]
         total += l["qtd"]
         soma += l["nota"] * l["qtd"]
         if l["usou_recomendacao"]:
             total_usou += l["qtd"]
+            soma_usou += l["nota"] * l["qtd"]
+    total_nao_usou = total - total_usou
+
+    def media(soma_notas, qtd):
+        return round(soma_notas / qtd, 2) if qtd else None
 
     return jsonify({
         "total": total,
-        "media": round(soma / total, 2) if total else None,
+        "media": media(soma, total),
         "distribuicao": distribuicao,
         "total_que_usou_recomendacao": total_usou,
+        "media_usou": media(soma_usou, total_usou),
+        "total_nao_usou": total_nao_usou,
+        "media_nao_usou": media(soma - soma_usou, total_nao_usou),
+        "pedidos_registrados": pedidos["registrados"],
+        "pedidos_com_clique": pedidos["com_clique"],
     })

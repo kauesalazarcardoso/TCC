@@ -175,6 +175,14 @@ def _normalizar_observacao(data):
     return observacao[:500] if observacao else None
 
 
+def _normalizar_usou_recomendacao(data):
+    """Só a vitrine manda esse campo. Ausente ou inválido vira None (e não
+    False) pra não contar como 'cliente que não clicou' — e nunca impede o
+    pedido, já que é só um dado de avaliação."""
+    usou = data.get("usou_recomendacao")
+    return usou if isinstance(usou, bool) else None
+
+
 def _calcular_taxa_maquininha(forma_pagamento, itens):
     """Cartão paga na entrega com maquininha física, que cobra uma taxa
     PRÓPRIA e separada da taxa de entrega: R$2 quando os itens (sem taxas)
@@ -212,8 +220,8 @@ def _inserir_pedido(data, forma_pagamento, status_pedido, *, taxa_entrega,
         conn.execute(
             "INSERT INTO pedidos "
             "(id, token, cliente, itens, total, status, hora, forma_pagamento, taxa_entrega, "
-            "taxa_maquininha, troco_para, observacao) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "taxa_maquininha, troco_para, observacao, usou_recomendacao) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 pedido_id,
                 token,
@@ -227,6 +235,7 @@ def _inserir_pedido(data, forma_pagamento, status_pedido, *, taxa_entrega,
                 taxa_maquininha,
                 troco_para,
                 observacao,
+                _normalizar_usou_recomendacao(data),
             )
         )
 
