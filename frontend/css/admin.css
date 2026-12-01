@@ -329,6 +329,67 @@ body {
   cursor: pointer;
 }
 
+/* Avaliações das recomendações */
+.avaliacoes-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.avaliacao-cartao {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  background: #f5f0fc;
+  border-radius: 12px;
+}
+
+.avaliacao-cartao-titulo,
+.avaliacao-cartao-detalhe {
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.avaliacao-cartao-valor {
+  font-size: 1.6rem;
+  color: var(--primary);
+}
+
+.avaliacoes-subtitulo {
+  margin: 22px 0 10px;
+  font-size: 1rem;
+  color: var(--primary);
+}
+
+.avaliacao-linha {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+
+.avaliacao-linha span:last-child { text-align: right; }
+
+.avaliacao-trilha {
+  height: 12px;
+  background: #f0ebfa;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.avaliacao-barra {
+  height: 100%;
+  background: var(--primary);
+}
+
+.avaliacoes-aviso {
+  margin: 16px 0 0;
+  font-size: 0.85rem;
+  color: #666;
+}
+
 /* MOBILE */
 @media (max-width: 600px) {
   .header { padding: 12px 4%; }

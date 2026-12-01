@@ -110,8 +110,8 @@ async function atualizarRecomendacoes(produtoId) {
     </div>`;
 }
 
-// Se o cliente aceitou alguma sugestão — vai junto na avaliação das
-// recomendações que aparece na tela de acompanhamento.
+// Se o cliente clicou em alguma sugestão — vai junto no pedido e também na
+// avaliação das recomendações que aparece na tela de acompanhamento.
 let usouRecomendacao = false;
 
 function aplicarRecomendacao(produtoId, nome) {
@@ -378,6 +378,7 @@ async function confirmarPedido() {
       bairro,
       total: calcularTotal(),
       forma_pagamento: forma,
+      usou_recomendacao: usouRecomendacao,
     };
     if (trocoPara !== null) payload.troco_para = trocoPara;
     if (observacao) payload.observacao = observacao;

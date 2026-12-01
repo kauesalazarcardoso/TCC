@@ -387,8 +387,75 @@ document.getElementById('tabela-horarios').addEventListener('click', async e => 
   }
 });
 
+// ── AVALIAÇÕES DAS RECOMENDAÇÕES ─────────────────────────────────
+// Carrega só ao abrir a página (sem atualização automática), pra não gerar
+// requisições à toa no plano gratuito.
+
+function _cartaoAvaliacao(titulo, valor, detalhe) {
+  return `
+    <div class="avaliacao-cartao">
+      <span class="avaliacao-cartao-titulo">${titulo}</span>
+      <strong class="avaliacao-cartao-valor">${valor}</strong>
+      <span class="avaliacao-cartao-detalhe">${detalhe}</span>
+    </div>`;
+}
+
+function _formatarMedia(media) {
+  return media === null ? '—' : `${media.toFixed(2).replace('.', ',')} ★`;
+}
+
+function _contar(qtd, singular, plural) {
+  return `${qtd} ${qtd === 1 ? singular : plural}`;
+}
+
+async function carregarAvaliacoes() {
+  const box = document.getElementById('avaliacoes-resumo');
+  try {
+    const res = await fetch(`${API}/avaliacoes/recomendacoes/resumo`, { headers: authHeaders() });
+    if (tratarRespostaAuth(res)) return;
+    if (!res.ok) throw new Error(`Erro ${res.status}`);
+    const r = await res.json();
+
+    const respostas = qtd => _contar(qtd, 'resposta', 'respostas');
+    const percentualCliques = r.pedidos_registrados
+      ? `${Math.round(r.pedidos_com_clique / r.pedidos_registrados * 100)}%`
+      : '—';
+
+    const cartoes = [
+      _cartaoAvaliacao('Nota de quem usou', _formatarMedia(r.media_usou), respostas(r.total_que_usou_recomendacao)),
+      _cartaoAvaliacao('Nota de quem não usou', _formatarMedia(r.media_nao_usou), respostas(r.total_nao_usou)),
+      _cartaoAvaliacao('Total de respostas', r.total, `média geral: ${_formatarMedia(r.media)}`),
+      _cartaoAvaliacao('Pedidos com clique', percentualCliques,
+        `${r.pedidos_com_clique} de ${_contar(r.pedidos_registrados, 'pedido', 'pedidos')}`),
+    ].join('');
+
+    const barras = [5, 4, 3, 2, 1].map(nota => {
+      const qtd = r.distribuicao[nota];
+      const largura = r.total ? qtd / r.total * 100 : 0;
+      return `
+        <div class="avaliacao-linha">
+          <span>${nota} ★</span>
+          <div class="avaliacao-trilha"><div class="avaliacao-barra" style="width:${largura}%"></div></div>
+          <span>${qtd}</span>
+        </div>`;
+    }).join('');
+
+    box.innerHTML = `
+      <div class="avaliacoes-cartoes">${cartoes}</div>
+      <h3 class="avaliacoes-subtitulo">Distribuição das notas (todas as respostas)</h3>
+      ${r.total ? barras : '<p class="avaliacoes-aviso">Nenhuma avaliação recebida ainda.</p>'}
+      <p class="avaliacoes-aviso">"Usou" significa que o cliente clicou em pelo menos uma sugestão,
+        mesmo que tenha desmarcado depois. "Pedidos com clique" considera só pedidos da vitrine feitos
+        depois que esse registro foi criado, com ou sem nota — não é a taxa de aceitação, porque
+        o sistema não registra quando as sugestões aparecem.</p>`;
+  } catch (e) {
+    box.innerHTML = '<p class="erro">Erro ao carregar as avaliações.</p>';
+  }
+}
+
 // ── INIT ─────────────────────────────────────────────────────────
 carregarCardapio();
 carregarComplementos();
 carregarBairros();
 carregarHorarios();
+carregarAvaliacoes();
