@@ -219,6 +219,58 @@ def test_loop_nao_tenta_de_novo_em_erro_que_nao_e_rate_limit(client, monkeypatch
         pass
 
 
+class FakeErroAltaDemanda(Exception):
+    status_code = 503
+
+
+class FakeErroNaoEncontrado(Exception):
+    status_code = 404
+
+
+class FakeInteractionsGravando(FakeInteractions):
+    def __init__(self, respostas):
+        super().__init__(respostas)
+        self.chamadas = []
+
+    def create(self, **kwargs):
+        self.chamadas.append(kwargs)
+        return super().create(**kwargs)
+
+
+def test_loop_tenta_de_novo_quando_modelo_esta_sobrecarregado(client, monkeypatch):
+    monkeypatch.setattr(chatbot_gemini.time, "sleep", lambda segundos: None)
+    _mockar_gemini(monkeypatch, [
+        FakeErroAltaDemanda("gemini-3.1-flash-lite is currently experiencing high demand"),
+        FakeInteraction([], "Olá!", "int-ok"),
+    ])
+    texto, interaction_id = chatbot_gemini.rodar_loop_gemini("oi", "sessao-503", None)
+    assert texto == "Olá!"
+    assert interaction_id == "int-ok"
+
+
+def test_loop_recomeca_conversa_quando_interacao_anterior_expirou(client, monkeypatch):
+    interactions = FakeInteractionsGravando([
+        FakeErroNaoEncontrado("Requested entity was not found."),
+        FakeInteraction([], "Olá de novo!", "int-nova"),
+    ])
+    cliente = FakeCliente([])
+    cliente.interactions = interactions
+    monkeypatch.setattr(chatbot_gemini, "_cliente", lambda: cliente)
+
+    texto, interaction_id = chatbot_gemini.rodar_loop_gemini("oi", "sessao-404", "int-expirada")
+
+    assert texto == "Olá de novo!"
+    assert interaction_id == "int-nova"
+    assert interactions.chamadas[0]["previous_interaction_id"] == "int-expirada"
+    assert interactions.chamadas[1]["previous_interaction_id"] is None
+
+
+def test_loop_propaga_404_quando_nao_havia_interacao_anterior(client, monkeypatch):
+    _mockar_gemini(monkeypatch, [FakeErroNaoEncontrado("modelo inexistente")])
+    with pytest.raises(FakeErroNaoEncontrado):
+        chatbot_gemini.rodar_loop_gemini("oi", "sessao-404b", None)
+
+
 def test_loop_argumentos_como_string_json(client, monkeypatch):
     """Alguns formatos do SDK podem devolver .arguments como string JSON
     em vez de dict já parseado — o código deve lidar com os dois casos."""

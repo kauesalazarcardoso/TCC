@@ -241,8 +241,24 @@ def _argumentos(passo):
     return args
 
 
-def _eh_rate_limit(erro):
-    return getattr(erro, "status_code", None) == 429 or getattr(erro, "code", None) == 429
+def _status_do_erro(erro):
+    status = getattr(erro, "status_code", None)
+    if status is None:
+        status = getattr(erro, "code", None)
+    return status if isinstance(status, int) else None
+
+
+def _eh_erro_temporario(erro):
+    """429 (limite de requisições) e 5xx (ex.: 503 "model is currently
+    experiencing high demand", que o gemini-3.1-flash-lite devolve com
+    frequência em horário de pico) costumam passar em poucos segundos —
+    vale tentar de novo antes de mostrar erro pro cliente."""
+    status = _status_do_erro(erro)
+    return status == 429 or (status is not None and 500 <= status < 600)
+
+
+def _eh_interacao_nao_encontrada(erro):
+    return _status_do_erro(erro) == 404
 
 
 def _tempo_de_espera_sugerido(erro):
@@ -266,7 +282,7 @@ def _criar_interaction_com_retry(client, **kwargs):
             return client.interactions.create(**kwargs)
         except Exception as erro:
             ultima_tentativa = tentativa == _MAX_TENTATIVAS_RATE_LIMIT - 1
-            if not _eh_rate_limit(erro) or ultima_tentativa:
+            if not _eh_erro_temporario(erro) or ultima_tentativa:
                 raise
             espera = _tempo_de_espera_sugerido(erro)
             if espera is None:
@@ -281,14 +297,27 @@ def rodar_loop_gemini(mensagem_usuario, sessao_id, interaction_id_anterior=None)
     Retorna (texto_resposta, id_da_ultima_interacao)."""
     client = _cliente()
 
-    interaction = _criar_interaction_com_retry(
-        client,
+    primeira_chamada = dict(
         model=_MODEL,
         system_instruction=SYSTEM_PROMPT,
         input=mensagem_usuario,
         tools=TOOLS,
-        previous_interaction_id=interaction_id_anterior,
     )
+    try:
+        interaction = _criar_interaction_com_retry(
+            client, previous_interaction_id=interaction_id_anterior, **primeira_chamada
+        )
+    except Exception as erro:
+        # O Gemini só guarda as interações por um tempo limitado. Como o
+        # sessao_id fica salvo no navegador do cliente, quem volta ao chat
+        # dias depois manda um previous_interaction_id que já expirou e
+        # recebe 404 em toda mensagem — o chat fica travado pra sempre.
+        # Nesse caso recomeça a conversa do zero em vez de falhar.
+        if interaction_id_anterior is None or not _eh_interacao_nao_encontrada(erro):
+            raise
+        interaction = _criar_interaction_com_retry(
+            client, previous_interaction_id=None, **primeira_chamada
+        )
 
     for _ in range(_MAX_ITERACOES):
         chamadas = [s for s in interaction.steps if s.type == "function_call"]
